@@ -23,7 +23,7 @@ En diciembre de 2026, GPT-6.3 Astra demostró que podía reconstruir chats censu
 - PWA instalable sin conexión (el modelo OCR se descarga de un CDN la primera vez; la imagen no sale del dispositivo)
 - Interfaz: English · 简体中文 · 日本語 · Español
 
-### Pro — precio de lanzamiento $0.99 / ¥6.99, pago único (licencia de por vida, sin suscripción)
+### Pro — $1.99, pago único (licencia de por vida, sin suscripción)
 
 **Comprar una clave:** https://kronora.gumroad.com/l/solidmask-pro
 - **Auto-tapar texto sensible** (OCR local detecta correos, teléfonos, DNI/números de tarjeta y palabras como contraseña/address/OTP y cubre esas líneas con bloques sólidos)
