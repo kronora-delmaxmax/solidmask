@@ -24,6 +24,8 @@ En diciembre de 2026, GPT-6.3 Astra demostró que podía reconstruir chats censu
 - Interfaz: English · 简体中文 · 日本語 · Español
 
 ### Pro — precio de lanzamiento $0.99 / ¥6.99, pago único (licencia de por vida, sin suscripción)
+
+**Comprar una clave:** https://kronora.gumroad.com/l/solidmask-pro
 - **Auto-tapar texto sensible** (OCR local detecta correos, teléfonos, DNI/números de tarjeta y palabras como contraseña/address/OTP y cubre esas líneas con bloques sólidos)
 - **Descargar informe de auditoría** (resultado de la comprobación + SHA-256 de la exportación)
 - **Colores de bloque personalizados**

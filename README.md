@@ -31,6 +31,8 @@ In December 2026, GPT-6.3 Astra demos showed mosaic-censored chat logs being rec
 - UI: English · 简体中文 · 日本語 · Español
 
 ### Pro — launch price $0.99 / ¥6.99, one-time (lifetime key, no subscription)
+
+**Get a key:** https://kronora.gumroad.com/l/solidmask-pro
 - **Auto-mask sensitive text** — local OCR finds emails, phone numbers, CN ID / bank-card numbers and keywords (password, OTP, address, 密码, 验证码, 银行卡 …) and covers those lines with solid blocks
 - **Download audit report** — text report with check results + SHA-256 of the export
 - **Custom block colors**

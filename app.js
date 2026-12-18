@@ -367,7 +367,7 @@
   /* Config / state                                                      */
   /* ------------------------------------------------------------------ */
   // Set this to your checkout link (Gumroad / Lemon Squeezy / Polar / 爱发电 …).
-  const BUY_URL = '';
+  const BUY_URL = 'https://kronora.gumroad.com/l/solidmask-pro';
   // Keep in sync with the (private) keygen script. Honor-system offline license key.
   const LICENSE_SECRET = 'smk_v1_7c3f9a2e4b8d1065';
   const LICENSE_RE = /^SMK-([A-Z0-9]{8})-([A-Z0-9]{8})$/;
