@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <title>SolidMask — truly irreversible screenshot redaction</title>
+  <meta name="description" content="SolidMask replaces sensitive areas with solid opaque blocks, flattens the image and runs a local safety check with OCR. 100% in your browser — nothing is uploaded." />
+  <meta name="theme-color" content="#0b1020" />
+  <meta property="og:title" content="SolidMask — truly irreversible screenshot redaction" />
+  <meta property="og:description" content="Mosaic can be undone by AI. SolidMask destroys the pixels: solid blocks, flattened export, built-in safety check. Local only, open source." />
+  <meta property="og:type" content="website" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/png" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap">
+    <a class="brand" href="./">
+      <span class="mark"><i></i><b></b></span> SolidMask
+    </a>
+    <div class="spacer"></div>
+    <select id="langSelect" class="lang-select" aria-label="Language">
+      <option value="en">English</option>
+      <option value="zh">简体中文</option>
+      <option value="ja">日本語</option>
+      <option value="es">Español</option>
+    </select>
+    <button id="proBtn" class="btn pro" data-i18n="proBtn">Pro</button>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="hero">
+    <h1 data-i18n="heroTitle"></h1>
+    <p data-i18n="heroSub"></p>
+    <div class="badges">
+      <span class="pill" data-i18n="pillLocal"></span>
+      <span class="pill" data-i18n="pillSolid"></span>
+      <span class="pill" data-i18n="pillOcr"></span>
+    </div>
+  </section>
+
+  <!-- Drop zone -->
+  <section id="dropzone" class="dropzone">
+    <div class="dz-icon">🖼</div>
+    <h2 data-i18n="dropTitle"></h2>
+    <p data-i18n="dropHint"></p>
+    <button id="pickBtn" class="btn primary" data-i18n="pickBtn"></button>
+    <input type="file" id="fileInput" accept="image/*" hidden />
+    <p class="dz-note" data-i18n="dropNote"></p>
+  </section>
+
+  <!-- Editor -->
+  <section id="editor" class="editor hidden">
+    <div class="canvas-col">
+      <div class="canvas-wrap" id="canvasWrap">
+        <canvas id="stage"></canvas>
+      </div>
+      <div class="toolbar">
+        <button id="undoBtn" class="btn small" title="Undo">↶ <span data-i18n="undo"></span></button>
+        <button id="redoBtn" class="btn small" title="Redo">↷ <span data-i18n="redo"></span></button>
+        <button id="clearBtn" class="btn small" data-i18n="clear"></button>
+        <div class="spacer"></div>
+        <button id="newBtn" class="btn small" data-i18n="newImage"></button>
+      </div>
+      <p class="canvas-hint" data-i18n="canvasHint"></p>
+    </div>
+
+    <aside class="sidebar">
+      <div class="panel">
+        <h3 data-i18n="maskColor"></h3>
+        <div class="swatches">
+          <button class="swatch black sel" data-color="#000000" title="Black"></button>
+          <button class="swatch white" data-color="#ffffff" title="White"></button>
+          <input type="color" id="customColor" class="color-native" value="#ef4444" title="Custom color (Pro)" />
+          <span class="tag" style="font-size:10px;background:#3b2a6b;color:#c8b6ff;border-radius:5px;padding:2px 6px">PRO</span>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3 data-i18n="boxesTitle"></h3>
+        <ul id="boxList"></ul>
+        <p id="noBoxes" class="muted" data-i18n="noBoxes"></p>
+      </div>
+
+      <div class="panel">
+        <h3><span data-i18n="autoTitle"></span><span class="tag">PRO</span></h3>
+        <button id="autoMaskBtn" class="btn full" data-i18n="autoBtn"></button>
+        <p class="tiny" data-i18n="autoHint"></p>
+      </div>
+
+      <div class="panel">
+        <h3 data-i18n="checkTitle"></h3>
+        <button id="checkBtn" class="btn primary full" data-i18n="checkBtn"></button>
+        <div id="report"><div class="rep-empty" data-i18n="checkHint"></div></div>
+        <button id="reportDl" class="btn small full hidden" style="margin-top:10px"><span data-i18n="downloadReport"></span> <span class="tag" style="font-size:10px;background:#3b2a6b;color:#c8b6ff;border-radius:5px;padding:2px 6px">PRO</span></button>
+      </div>
+
+      <div class="panel">
+        <h3 data-i18n="exportTitle"></h3>
+        <button id="exportPng" class="btn primary full" data-i18n="exportPng"></button>
+        <button id="exportJpg" class="btn full" style="margin-top:8px" data-i18n="exportJpg"></button>
+        <button id="copyBtn" class="btn full" style="margin-top:8px" data-i18n="copyBtn"></button>
+        <p class="tiny" data-i18n="exportNote"></p>
+      </div>
+    </aside>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span data-i18n="footerNote"></span>
+    <div class="spacer"></div>
+    <a href="https://github.com/kronora-delmaxmax/solidmask" target="_blank" rel="noopener">GitHub</a>
+    <a href="#" id="footerPro" data-i18n="proBtn"></a>
+  </div>
+</footer>
+
+<!-- Pro modal -->
+<div id="proModal" class="modal hidden" role="dialog" aria-modal="true">
+  <div class="modal-card">
+    <button class="modal-close" id="proClose" aria-label="Close">✕</button>
+    <h2 data-i18n="proTitle"></h2>
+    <p class="sub" data-i18n="proSub"></p>
+    <ul class="feat">
+      <li><span class="chk">✓</span><span data-i18n="proF1"></span></li>
+      <li><span class="chk">✓</span><span data-i18n="proF2"></span></li>
+      <li><span class="chk">✓</span><span data-i18n="proF3"></span></li>
+      <li><span class="chk">✓</span><span data-i18n="proF4"></span></li>
+    </ul>
+    <div class="price"><b data-i18n="proPrice"></b><span data-i18n="proPriceNote"></span></div>
+    <button id="buyBtn" class="btn primary full" data-i18n="buyBtn"></button>
+    <p class="tiny" data-i18n="buyNote"></p>
+    <div class="license-row">
+      <input id="licenseInput" type="text" placeholder="SMK-XXXXXXXX-XXXXXXXX" autocomplete="off" spellcheck="false" />
+      <button id="activateBtn" class="btn" data-i18n="activateBtn"></button>
+    </div>
+    <div id="proMsg" class="msg"></div>
+  </div>
+</div>
+
+<script src="./app.js"></script>
+</body>
+</html>

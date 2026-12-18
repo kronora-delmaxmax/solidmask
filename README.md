@@ -1,0 +1,59 @@
+# SolidMask — truly irreversible screenshot redaction
+
+**Mosaic can be cracked by AI. Solid blocks cannot.**
+
+A local-only, open-source web tool (PWA) to black out sensitive parts of screenshots, IDs, receipts and chat logs with **solid opaque blocks** — then run a built-in **safety check** (pixel-solidity + OCR reverse scan) and export a **re-flattened** image with metadata stripped.
+
+➡️ **Try it online:** https://kronora-delmaxmax.github.io/solidmask/
+
+> 100% in your browser. No account, no server, no analytics, your image is never uploaded.
+
+---
+
+## Why
+
+In December 2026, GPT-6.3 Astra demos showed mosaic-censored chat logs being reconstructed in ~10–30 minutes with partial context. A mosaic is **downsampling, not deletion**: average luminance of each block survives, and text is highly predictable (system fonts + language context), so an LLM can solve it like a noisy puzzle.
+
+**Solid blocks destroy the information instead.** Every pixel under a mask is overwritten with one opaque color, and the export is re-rasterized from scratch (canvas → PNG/JPG), so original pixels, layers, EXIF and metadata are gone.
+
+## Features
+
+### Free (open source, MIT)
+- Drag & drop / paste (⌘/Ctrl+V) / pick an image — PNG, JPG, WebP
+- Draw solid redaction blocks (black / white), resize-free, undo/redo, click to select, delete
+- **Run safety check**:
+  - verifies every masked pixel is 100% uniform solid color
+  - runs local OCR (Tesseract.js) on the **exported** image and flags any text still readable **inside** or **across the edge** of a block
+- Export **re-flattened PNG / JPG**, or copy to clipboard
+- Works offline as an installable PWA (app shell cached; OCR model is downloaded from jsDelivr on first use)
+- UI: English · 简体中文 · 日本語 · Español
+
+### Pro — launch price $0.99 / ¥6.99, one-time (lifetime key, no subscription)
+- **Auto-mask sensitive text** — local OCR finds emails, phone numbers, CN ID / bank-card numbers and keywords (password, OTP, address, 密码, 验证码, 银行卡 …) and covers those lines with solid blocks
+- **Download audit report** — text report with check results + SHA-256 of the export
+- **Custom block colors**
+- Supports an independent open-source developer
+
+> The core redaction, safety check and export are **never** paywalled. Pro only locks convenience features.
+
+## Privacy
+- Redaction, flattening, pixel checks and the audit report run **entirely in your browser**.
+- OCR uses [Tesseract.js](https://github.com/naptha/tesseract.js) (loaded from jsDelivr CDN on first use). OCR runs in your browser via WebAssembly; **the image never leaves your device**. OCR language model files are downloaded from the CDN.
+- Service worker caches the app shell for offline use; nothing is sent to any analytics endpoint.
+
+## Limitations (be honest with yourself before sharing)
+- This is a **heuristic + OCR** check, not a formal guarantee. Always zoom in and review before posting.
+- The safety check does not attempt generative reconstruction; it verifies that masked pixels are solid, that metadata was stripped by re-rasterization, and that OCR cannot read text inside/across masks.
+- A solid block hides content, but the **surrounding layout** (e.g. bubble width) may still reveal how many characters were there. Crop or mask the whole bubble if that matters to you.
+- Be careful with screenshots containing *unmasked* text outside your blocks — those are still visible.
+
+## Run locally
+No build step:
+
+```bash
+python3 -m http.server 8080
+# open http://localhost:8080
+```
+
+## License
+MIT (see [LICENSE](./LICENSE)).
