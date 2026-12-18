@@ -30,6 +30,9 @@
       autoBtn: 'Auto-mask (OCR)',
       autoHint: 'Finds emails, phone numbers, ID / bank-card numbers and keywords like 密码 / password / address, then covers those lines with solid blocks. Runs locally.',
       autoWorking: 'Scanning text…',
+      autoProgress: 'Scanning text… {i}/{n}',
+      hugeWarn: 'Large image ({mp} MP). Desktop Chrome handles it, but mobile browsers may fail or run out of memory on images over ~16 MP.',
+      tooBig: 'This image is too large to redact safely in a browser ({mp} MP). Limit is 60 MP — please crop or split it first.',
       autoDone: 'Covered {n} sensitive line(s). Review the blocks before exporting.',
       autoNone: 'No obvious sensitive text found. You can still draw blocks manually.',
       autoProOnly: 'Auto-mask is a Pro feature.',
@@ -110,6 +113,9 @@
       autoBtn: '自动遮挡（OCR）',
       autoHint: '本地识别邮箱、手机号、身份证/银行卡号以及「密码 / password / 地址」等关键词，自动用纯色块盖住整行。',
       autoWorking: '正在识别文字…',
+      autoProgress: '识别文字… {i}/{n}',
+      hugeWarn: '图片较大（{mp} MP）：桌面 Chrome 可以处理，但手机浏览器超过约 16 MP 可能失败或内存不足。',
+      tooBig: '图片太大了（{mp} MP），浏览器内安全处理上限为 60 MP——请先裁剪或分块。',
       autoDone: '已覆盖 {n} 行敏感内容，导出前请检查遮挡块。',
       autoNone: '没有发现明显的敏感文字，可以手动拖框。',
       autoProOnly: '自动遮挡是 Pro 功能。',
@@ -189,6 +195,9 @@
       autoBtn: '自動マスク（OCR）',
       autoHint: 'メール・電話番号・ID／カード番号・「password / 住所 / 暗証番号」等のキーワードをローカル OCR で見つけ、行ごと純色ブロックで覆います。',
       autoWorking: 'テキストを解析中…',
+      autoProgress: 'テキストを解析中… {i}/{n}',
+      hugeWarn: '大きい画像（{mp} MP）。デスクトップ Chrome なら処理できますが、モバイルブラウザは約 16 MP を超えると失敗／メモリ不足の可能性があります。',
+      tooBig: '画像が大きすぎます（{mp} MP）。ブラウザで安全に処理できる上限は 60 MP です。先に切り抜くか分割してください。',
       autoDone: '{n} 行の機密テキストを覆いました。書き出す前にブロックを確認してください。',
       autoNone: '明らかな機密テキストは見つかりませんでした。手動でブロックを描けます。',
       autoProOnly: '自動マスクは Pro 機能です。',
@@ -268,6 +277,9 @@
       autoBtn: 'Auto-tapar (OCR)',
       autoHint: 'Detecta correos, teléfonos, DNI/números de tarjeta y palabras como contraseña/address en local y cubre esas líneas con bloques sólidos.',
       autoWorking: 'Analizando texto…',
+      autoProgress: 'Analizando texto… {i}/{n}',
+      hugeWarn: 'Imagen grande ({mp} MP). Chrome de escritorio la maneja, pero navegadores móviles pueden fallar sin memoria por encima de ~16 MP.',
+      tooBig: 'Imagen demasiado grande para redactar con seguridad en el navegador ({mp} MP). El límite es 60 MP: recórtala o divídela primero.',
       autoDone: 'Se cubrieron {n} línea(s) sensible(s). Revisa los bloques antes de exportar.',
       autoNone: 'No se encontró texto sensible evidente. Puedes dibujar bloques a mano.',
       autoProOnly: 'Auto-tapar es una función Pro.',
@@ -430,6 +442,11 @@
     const img = new Image();
     img.onload = () => {
       URL.revokeObjectURL(url);
+      const pixels = img.naturalWidth * img.naturalHeight;
+      if (pixels > 60e6 || Math.max(img.naturalWidth, img.naturalHeight) > 30000) {
+        alert(t('tooBig', { mp: (pixels / 1e6).toFixed(1) }));
+        return;
+      }
       state.img = img;
       state.fileName = file.name || 'image';
       state.boxes = [];
@@ -440,6 +457,10 @@
       state.autoMsg = null;
       dropzone.classList.add('hidden');
       editor.classList.remove('hidden');
+      const mp = (img.naturalWidth * img.naturalHeight) / 1e6;
+      if (img.naturalWidth * img.naturalHeight > 16.7e6 || Math.max(img.naturalWidth, img.naturalHeight) > 16384) {
+        setTimeout(() => alert(t('hugeWarn', { mp: mp.toFixed(1) })), 50);
+      }
       stage.width = img.naturalWidth;
       stage.height = img.naturalHeight;
       render();
@@ -806,6 +827,63 @@
     return 'eng';
   }
 
+  // Tesseract gets slow and loses accuracy on huge images. For large inputs we OCR
+  // overlapping tiles at (near) native resolution and merge boxes in original pixels.
+  // Small images (<= 2400px on the long side) are recognized in a single pass.
+  const OCR_TILE = 2000;
+  const OCR_OVERLAP = 60;
+  const OCR_MAX_SINGLE = 2400;
+
+  function iouBox(a, b) {
+    const x1 = Math.max(a.x0, b.x0), y1 = Math.max(a.y0, b.y0);
+    const x2 = Math.min(a.x1, b.x1), y2 = Math.min(a.y1, b.y1);
+    if (x2 <= x1 || y2 <= y1) return 0;
+    const inter = (x2 - x1) * (y2 - y1);
+    const ua = (a.x1 - a.x0) * (a.y1 - a.y0) + (b.x1 - b.x0) * (b.y1 - b.y0) - inter;
+    return ua > 0 ? inter / ua : 0;
+  }
+
+  async function ocrTiled(T, source, W, H, onProgress) {
+    const tiles = [];
+    if (Math.max(W, H) <= OCR_MAX_SINGLE) {
+      tiles.push({ sx: 0, sy: 0, w: W, h: H });
+    } else {
+      const cols = Math.ceil(W / OCR_TILE);
+      const rows = Math.ceil(H / OCR_TILE);
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const sx = Math.max(0, c * OCR_TILE - OCR_OVERLAP);
+          const sy = Math.max(0, r * OCR_TILE - OCR_OVERLAP);
+          const ex = Math.min(W, (c + 1) * OCR_TILE + OCR_OVERLAP);
+          const ey = Math.min(H, (r + 1) * OCR_TILE + OCR_OVERLAP);
+          tiles.push({ sx, sy, w: ex - sx, h: ey - sy });
+        }
+      }
+    }
+    const words = [];
+    const lines = [];
+    for (let i = 0; i < tiles.length; i++) {
+      if (onProgress) onProgress(i + 1, tiles.length);
+      const tile = tiles[i];
+      const tc = document.createElement('canvas');
+      tc.width = tile.w;
+      tc.height = tile.h;
+      tc.getContext('2d').drawImage(source, tile.sx, tile.sy, tile.w, tile.h, 0, 0, tile.w, tile.h);
+      const { data } = await T.recognize(tc, ocrLangs(), {});
+      for (const w of collectWords(data)) {
+        const bb = { x0: w.bbox.x0 + tile.sx, y0: w.bbox.y0 + tile.sy, x1: w.bbox.x1 + tile.sx, y1: w.bbox.y1 + tile.sy };
+        if (words.some((o) => o.text === w.text && iouBox(o.bbox, bb) > 0.4)) continue;
+        words.push({ ...w, bbox: bb });
+      }
+      for (const l of collectLines(data)) {
+        const bb = { x0: l.bbox.x0 + tile.sx, y0: l.bbox.y0 + tile.sy, x1: l.bbox.x1 + tile.sx, y1: l.bbox.y1 + tile.sy };
+        if (lines.some((o) => o.text === l.text && iouBox(o.bbox, bb) > 0.4)) continue;
+        lines.push({ ...l, bbox: bb });
+      }
+    }
+    return { words, lines };
+  }
+
   function collectWords(data) {
     const words = [];
     const seen = new Set();
@@ -894,15 +972,14 @@
     updateButtons();
     try {
       const T = await ensureTesseract();
-      const original = document.createElement('canvas');
-      original.width = state.img.naturalWidth;
-      original.height = state.img.naturalHeight;
-      original.getContext('2d').drawImage(state.img, 0, 0);
-      const { data } = await T.recognize(original, ocrLangs(), {});
-      const W = original.width, H = original.height;
+      const W = state.img.naturalWidth, H = state.img.naturalHeight;
+      const ocrRes = await ocrTiled(T, state.img, W, H, (i, n) => {
+        state.autoMsg = { type: 'info', text: t('autoProgress', { i, n }) };
+        renderReport();
+      });
       const pad = Math.max(4, Math.round(Math.min(W, H) * 0.008));
-      const lines = collectLines(data);
-      const words = collectWords(data);
+      const lines = ocrRes.lines;
+      const words = ocrRes.words;
       const found = [];
       if (lines.length) {
         for (const l of lines) if (isSensitive(l.text)) found.push(expandBox(l.bbox, pad, W, H));
@@ -999,8 +1076,10 @@
     } catch (e) {}
     try {
       const T = await ensureTesseract();
-      const { data } = await T.recognize(exportCanvas, ocrLangs(), {});
-      const words = collectWords(data);
+      const ocrRes = await ocrTiled(T, exportCanvas, exportCanvas.width, exportCanvas.height, (i, n) => {
+        reportEl.innerHTML = `<div class="rep-empty"><span class="spinner"></span> ${escapeHtml(t('checking'))} ${i}/${n}</div>`;
+      });
+      const words = ocrRes.words;
       let leaks = 0, visible = 0, artifacts = 0;
       const leakWords = [];
       const seenKeys = new Set();
@@ -1016,7 +1095,7 @@
         else visible++;
       }
       // Look for sensitive-looking text that is still visible OUTSIDE the blocks (e.g. half-masked phone number).
-      const lines = collectLines(data);
+      const lines = ocrRes.lines;
       const sensitiveVisibleLines = [];
       for (const l of lines) {
         const ov = wordOverlap(l.bbox, state.boxes);

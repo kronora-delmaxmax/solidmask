@@ -41,11 +41,19 @@ In December 2026, GPT-6.3 Astra demos showed mosaic-censored chat logs being rec
 - OCR uses [Tesseract.js](https://github.com/naptha/tesseract.js) (loaded from jsDelivr CDN on first use). OCR runs in your browser via WebAssembly; **the image never leaves your device**. OCR language model files are downloaded from the CDN.
 - Service worker caches the app shell for offline use; nothing is sent to any analytics endpoint.
 
-## Limitations (be honest with yourself before sharing)
+## Limits & tested sizes (desktop Chrome, Apple Silicon)
+- Tested end-to-end (auto-mask + safety check + export):
+  - 1170×2532 (3 MP, iPhone screenshot) — load 0.3 s, auto-mask ~2 s, check ~3 s
+  - 3840×2160 (8.3 MP, 4K) — auto-mask ~2 s, check ~2 s
+  - 1170×10000 (11.7 MP, long chat screenshot) — auto-mask ~9 s, check ~9 s
+  - 1170×20000 (23.4 MP, very long screenshot) — auto-mask ~17 s, check ~19 s
+- OCR is **tiled** (2000 px tiles with 60 px overlap) for images larger than 2400 px, so text stays readable instead of being crushed by a global downscale.
+- Image pixel limit: **60 MP** (and max side 30,000 px). Above ~16.7 MP the app warns you: desktop Chrome handles it, but **mobile Safari/Chrome can fail above ~16 MP** (browser canvas limits). Everything runs in RAM — close other heavy tabs for huge images.
+- OCR needs network access to fetch Tesseract.js + language data from a CDN the first time (the *image* never leaves your device, and the app shell is cached offline).
 - This is a **heuristic + OCR** check, not a formal guarantee. Always zoom in and review before posting.
 - The safety check does not attempt generative reconstruction; it verifies that masked pixels are solid, that metadata was stripped by re-rasterization, and that OCR cannot read text inside/across masks.
+- It also flags **sensitive-looking text left visible outside your blocks** (emails, phone numbers, ID/card numbers, keywords) — but OCR is imperfect, so double-check manually.
 - A solid block hides content, but the **surrounding layout** (e.g. bubble width) may still reveal how many characters were there. Crop or mask the whole bubble if that matters to you.
-- Be careful with screenshots containing *unmasked* text outside your blocks — those are still visible.
 
 ## Run locally
 No build step:
