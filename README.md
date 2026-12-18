@@ -2,6 +2,8 @@
 
 **Mosaic can be cracked by AI. Solid blocks cannot.**
 
+**English** · [简体中文](./README.zh-CN.md) · [日本語](./README.ja.md) · [Español](./README.es.md)
+
 A local-only, open-source web tool (PWA) to black out sensitive parts of screenshots, IDs, receipts and chat logs with **solid opaque blocks** — then run a built-in **safety check** (pixel-solidity + OCR reverse scan) and export a **re-flattened** image with metadata stripped.
 
 ➡️ **Try it online:** https://kronora-delmaxmax.github.io/solidmask/

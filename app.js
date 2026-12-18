@@ -937,7 +937,7 @@
     /\d{17}[\dXx]/,                                              // CN ID
     /(?:\d[-\s]?){11,19}/,                                       // long digit runs: cards / phones
   ];
-  const SENSITIVE_WORDS = /(密码|密碼|验证码|驗證碼|身份证|身份證|银行卡|銀行卡|卡号|卡號|手机号|手機號|住址|收货地址|收貨地址|password|passwd|passcode|verificationcode|otp|socialsecurity|ssn|cardnumber|creditcard|phone|mobile|address|email)/i;
+  const SENSITIVE_WORDS = /(密码|密碼|验证码|驗證碼|身份证|身份證|银行卡|銀行卡|卡号|卡號|手机号|手機號|电话|電話|地址|住址|收货地址|收貨地址|姓名|名字|学号|學號|工号|工號|订单号|訂單號|收件人|password|passwd|passcode|verificationcode|otp|socialsecurity|ssn|cardnumber|creditcard|securitycode|phone|mobile|address|email)/i;
 
   function isSensitive(text) {
     const n = normText(text);
@@ -1102,7 +1102,7 @@
         if (solidOK && ov.maxRatio >= 0.9) continue;
         if (isSensitive(l.text)) sensitiveVisibleLines.push(l.text.slice(0, 80));
       }
-      ocr = { words: words.length, leaks, visible, artifacts, leakWords, sensitiveVisible: sensitiveVisibleLines.length, sensitiveSamples: sensitiveVisibleLines.slice(0, 5) };
+      ocr = { words: words.length, leaks, visible, artifacts, leakWords, sensitiveVisible: sensitiveVisibleLines.length, sensitiveSamples: sensitiveVisibleLines.slice(0, 5), lineTexts: lines.map((l) => l.text).slice(0, 40) };
     } catch (e) {
       ocrErr = e.message || 'OCR error';
     }
