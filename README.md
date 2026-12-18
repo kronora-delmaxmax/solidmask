@@ -57,7 +57,7 @@ In December 2026, GPT-6.3 Astra demos showed mosaic-censored chat logs being rec
 - This is a **heuristic + OCR** check, not a formal guarantee. Always zoom in and review before posting.
 - The safety check does not attempt generative reconstruction; it verifies that masked pixels are solid, that metadata was stripped by re-rasterization, and that OCR cannot read text inside/across masks.
 - It also flags **sensitive-looking text left visible outside your blocks** (emails, phone numbers, ID/card numbers, keywords) — but OCR is imperfect, so double-check manually.
-- **Small or low-contrast text right at a block edge can be missed by Tesseract** even if a human can still read it. Pad blocks a few pixels generously; a padding + low-confidence-token refinement pass is on the roadmap.
+- **Small or low-contrast text right at a block edge can be missed by Tesseract** even if a human can still read it. Auto-mask pads every block (≈1.6% of the short side, min 8 px), and the safety check now lists **low-confidence OCR tokens (confidence < 65)** as “needs manual review” (score becomes REVIEW) so uncertain words are surfaced instead of silently passing.
 - A solid block hides content, but the **surrounding layout** (e.g. bubble width) may still reveal how many characters were there. Crop or mask the whole bubble if that matters to you.
 
 ## Run locally

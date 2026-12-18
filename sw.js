@@ -1,7 +1,7 @@
 /* SolidMask service worker — caches the app shell so the tool works offline.
  * The image you edit never leaves the browser; OCR (Tesseract.js) is fetched from CDN on demand.
  */
-const CACHE = 'solidmask-v11';
+const CACHE = 'solidmask-v12';
 const ASSETS = [
   './',
   './index.html',

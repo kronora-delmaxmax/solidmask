@@ -80,6 +80,8 @@
       repSensitiveVisible: 'Sensitive text still visible outside masks',
       repSensitiveNote: 'OCR found something sensitive-looking outside your blocks (phone / email / ID / card / keyword). Cover it and re-run.',
       repVisible: 'Other readable text outside masks',
+      repLowConf: 'Low-confidence OCR tokens (review)',
+      repLowConfNote: 'OCR was unsure about {n} visible word(s) ({samples}). Zoom in and check those areas manually.',
       repOcrOff: 'OCR check unavailable',
       repOcrOffNote: 'Pixel-solidity verified; OCR scan could not run (offline or CDN blocked). Re-run when online for the full check.',
       repNoBoxes: 'Add at least one solid block first.',
@@ -162,6 +164,8 @@
       repSensitiveVisible: '遮挡外仍可见敏感内容',
       repSensitiveNote: 'OCR 在遮挡块外面发现了像敏感信息的文字（手机号/邮箱/证件/银行卡/关键词），请盖住后重跑。',
       repVisible: '遮挡外其他可读文字',
+      repLowConf: 'OCR 低置信度词（需复核）',
+      repLowConfNote: 'OCR 对遮挡外 {n} 个词置信度较低（{samples}），请放大人工复核这些区域。',
       repOcrOff: 'OCR 检查不可用',
       repOcrOffNote: '已验证像素纯色，但 OCR 没跑起来（离线或 CDN 被拦）。联网后重跑可做完整检查。',
       repNoBoxes: '请先至少画一个纯色遮挡块。',
@@ -244,6 +248,8 @@
       repSensitiveVisible: 'マスク外に機密テキストが残っています',
       repSensitiveNote: 'OCR がブロック外で機密らしいテキストを検出しました（電話・メール・ID・カード・キーワード）。覆ってから再実行してください。',
       repVisible: 'マスク外のその他の文字',
+      repLowConf: 'OCR 低信頼度トークン（要確認）',
+      repLowConfNote: 'OCR がマスク外の {n} 語に確信を持てませんでした（{samples}）。拡大して手動で確認してください。',
       repOcrOff: 'OCR チェック利用不可',
       repOcrOffNote: '画素の純色は検証済みですが OCR が実行できません（オフラインまたは CDN ブロック）。オンラインで再実行してください。',
       repNoBoxes: 'まず純色ブロックを1つ以上描いてください。',
@@ -326,6 +332,8 @@
       repSensitiveVisible: 'Texto sensible aún visible fuera de los bloques',
       repSensitiveNote: 'El OCR encontró algo sensible fuera de tus bloques (teléfono / correo / ID / tarjeta / palabra clave). Tápalo y repite.',
       repVisible: 'Otro texto legible fuera de los bloques',
+      repLowConf: 'Tokens OCR de baja confianza (revisar)',
+      repLowConfNote: 'El OCR no estaba seguro de {n} palabra(s) visible(s) ({samples}). Amplía y revisa esas zonas a mano.',
       repOcrOff: 'Comprobación OCR no disponible',
       repOcrOffNote: 'Solidez de píxeles verificada; no se pudo ejecutar OCR (sin conexión o CDN bloqueado). Repite cuando tengas internet.',
       repNoBoxes: 'Añade primero al menos un bloque sólido.',
@@ -833,6 +841,8 @@
   const OCR_TILE = 2000;
   const OCR_OVERLAP = 60;
   const OCR_MAX_SINGLE = 2400;
+  // Words below this OCR confidence are surfaced as "needs manual review".
+  const OCR_CONF_LOW = 65;
 
   function iouBox(a, b) {
     const x1 = Math.max(a.x0, b.x0), y1 = Math.max(a.y0, b.y0);
@@ -977,7 +987,7 @@
         state.autoMsg = { type: 'info', text: t('autoProgress', { i, n }) };
         renderReport();
       });
-      const pad = Math.max(4, Math.round(Math.min(W, H) * 0.008));
+      const pad = Math.max(8, Math.round(Math.min(W, H) * 0.016));
       const lines = ocrRes.lines;
       const words = ocrRes.words;
       const found = [];
@@ -1080,8 +1090,9 @@
         reportEl.innerHTML = `<div class="rep-empty"><span class="spinner"></span> ${escapeHtml(t('checking'))} ${i}/${n}</div>`;
       });
       const words = ocrRes.words;
-      let leaks = 0, visible = 0, artifacts = 0;
+      let leaks = 0, visible = 0, artifacts = 0, lowConf = 0;
       const leakWords = [];
+      const lowConfSamples = [];
       const seenKeys = new Set();
       for (const w of words) {
         const key = w.text + '@' + Math.round(w.bbox.x0) + ',' + Math.round(w.bbox.y0) + ',' + Math.round(w.bbox.x1) + ',' + Math.round(w.bbox.y1);
@@ -1092,7 +1103,13 @@
         // (OCR often reads black bars as "|" / "[|"). Treat those as artifacts.
         if (solidOK && ov.maxRatio >= 0.9) { artifacts++; continue; }
         if (ov.maxRatio >= 0.15 || ov.centerIn) { leaks++; leakWords.push({ text: w.text, conf: w.conf, bbox: w.bbox }); }
-        else visible++;
+        else {
+          visible++;
+          if (w.conf < OCR_CONF_LOW) {
+            lowConf++;
+            if (lowConfSamples.length < 3) lowConfSamples.push(w.text.slice(0, 24));
+          }
+        }
       }
       // Look for sensitive-looking text that is still visible OUTSIDE the blocks (e.g. half-masked phone number).
       const lines = ocrRes.lines;
@@ -1102,13 +1119,13 @@
         if (solidOK && ov.maxRatio >= 0.9) continue;
         if (isSensitive(l.text)) sensitiveVisibleLines.push(l.text.slice(0, 80));
       }
-      ocr = { words: words.length, leaks, visible, artifacts, leakWords, sensitiveVisible: sensitiveVisibleLines.length, sensitiveSamples: sensitiveVisibleLines.slice(0, 5), lineTexts: lines.map((l) => l.text).slice(0, 40) };
+      ocr = { words: words.length, leaks, visible, artifacts, lowConf, lowConfSamples, leakWords, sensitiveVisible: sensitiveVisibleLines.length, sensitiveSamples: sensitiveVisibleLines.slice(0, 5), lineTexts: lines.map((l) => l.text).slice(0, 40) };
     } catch (e) {
       ocrErr = e.message || 'OCR error';
     }
     let score = 'pass';
     if (!solidOK || (ocr && (ocr.leaks > 0 || ocr.sensitiveVisible > 0))) score = 'fail';
-    else if (ocrErr) score = 'warn';
+    else if (ocrErr || (ocr && ocr.lowConf > 0)) score = 'warn';
     state.lastCheck = {
       score,
       noBoxes: false,
@@ -1159,6 +1176,7 @@
       rows.push([t('repLeaks'), String(rep.ocr.leaks)]);
       rows.push([t('repSensitiveVisible'), String(rep.ocr.sensitiveVisible || 0)]);
       rows.push([t('repVisible'), String(rep.ocr.visible)]);
+      rows.push([t('repLowConf'), String(rep.ocr.lowConf || 0)]);
     } else {
       rows.push([t('repOcrOff'), '—']);
     }
@@ -1167,6 +1185,7 @@
     else if (rep.ocr && rep.ocr.leaks > 0) note = `<div class="rep-note">${escapeHtml(t('repLeakNote'))}</div>`;
     else if (rep.ocr && rep.ocr.sensitiveVisible > 0) note = `<div class="rep-note">${escapeHtml(t('repSensitiveNote'))}</div>`;
     else if (rep.score === 'fail') note = `<div class="rep-note">${escapeHtml(t('repLeakNote'))}</div>`;
+    else if (rep.ocr && rep.ocr.lowConf > 0) note = `<div class="rep-note">${escapeHtml(t('repLowConfNote', { n: rep.ocr.lowConf, samples: (rep.ocr.lowConfSamples || []).join(', ') }))}</div>`;
     else if (rep.ocr && rep.ocr.visible > 0) note = `<div class="rep-note">${escapeHtml(t('repVisibleNote'))}</div>`;
     let html = `<div class="rep-score ${scoreCls}">${scoreLabel} · ${escapeHtml(scoreDesc)}</div>`;
     html += '<div class="rep-rows">';
@@ -1199,6 +1218,7 @@
       t('repLeaks') + ': ' + (rep.ocr ? rep.ocr.leaks : 'n/a'),
       t('repSensitiveVisible') + ': ' + (rep.ocr ? (rep.ocr.sensitiveVisible || 0) : 'n/a'),
       t('repVisible') + ': ' + (rep.ocr ? rep.ocr.visible : 'n/a'),
+      t('repLowConf') + ': ' + (rep.ocr ? (rep.ocr.lowConf || 0) : 'n/a'),
       rep.ocrErr ? t('repOcrOff') + ': ' + rep.ocrErr : '',
       t('repHash') + ': ' + (rep.hash || 'n/a'),
       '',
